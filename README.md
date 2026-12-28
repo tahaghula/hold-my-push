@@ -133,6 +133,9 @@ These are better known, support more agents and may suit you better:
 This one works the other way round: it lets through only what it knows to be safe, and a person decides the rest. That
 suits an agent you've left running, and it costs you more questions.
 
+Listed in the [MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=hold-my-push) and on
+[Glama](https://glama.ai/mcp/servers/tahaghula/hold-my-push).
+
 ## Licence
 
 MIT
