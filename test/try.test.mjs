@@ -30,6 +30,7 @@ test('reads the agent\'s own shell commands out of a recording, with the folder 
     recorded('c', 'Grep', { pattern: 'x' }),
     recorded('d', 'Bash', { command: 7 }),
     recorded('f', 'Bash', { command: 'pwd' }, { cwd: 7 }),
+    recorded('g', 'Bash', { command: 'cat a.txt' }, { cwd: '\\\\host.invalid\\share' }),
     recorded('e', 'Bash', { command: 'rm -rf /' }, { type: 'user' }),
     '{"type":"assistant","message":{"content":[{"type":"tool_use","na',
     'null',
@@ -40,6 +41,7 @@ test('reads the agent\'s own shell commands out of a recording, with the folder 
       { tool: 'Bash', input: { command: 'git push' }, workspace: '/work/app' },
       { tool: 'Bash', input: { command: 'ls' }, workspace: '/work/other' },
       { tool: 'Bash', input: { command: 'pwd' }, workspace: undefined },
+      { tool: 'Bash', input: { command: 'cat a.txt' }, workspace: undefined },
     ],
     unreadable: 2,
   });

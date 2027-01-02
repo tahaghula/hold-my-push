@@ -84,3 +84,13 @@ test('npx runs only a tool the project already has', (t) => {
   writeFileSync(path.join(workspace, 'node_modules', '.bin', 'tsc'), '');
   assert.equal(type(), 'allow');
 });
+
+test('a network folder is never looked at: the gate would call that computer before a person was asked', () => {
+  for (const file_path of ['\\\\host.invalid\\share\\a.txt', '//host.invalid/share/a.txt', '/\\host.invalid/share/a.txt']) {
+    for (const tool of ['Read', 'Write']) {
+      const { verdict, reason } = decide(tool, { file_path, content: '' }, { workspace: '/work/app' });
+      assert.equal(verdict, 'ask');
+      assert.doesNotMatch(reason, /failed to read/, 'it tried to open it');
+    }
+  }
+});

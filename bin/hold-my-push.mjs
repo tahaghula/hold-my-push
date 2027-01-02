@@ -13,7 +13,7 @@ hold-my-push pending          show the calls waiting for an answer
 hold-my-push approve CODE     let one run
 hold-my-push deny CODE        refuse it
 hold-my-push check 'COMMAND'  say what the gate would do, without running anything
-hold-my-push try FILE         the same for a shell history or a Claude Code recording (.jsonl)`;
+hold-my-push try FILE         the same for a bash or zsh history or a Claude Code recording (.jsonl)`;
 
 const [command, value] = process.argv.slice(2);
 

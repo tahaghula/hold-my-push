@@ -18,6 +18,9 @@ export function readCalls(text) {
   return lines[0]?.startsWith('{"') ? readRecording(lines) : { calls: readHistory(text), unreadable: 0 };
 }
 
+// A network folder is left out, because judging a path in it would call that computer.
+const folder = (cwd) => (typeof cwd === 'string' && !/^[\\/]{2}/.test(cwd) ? cwd : undefined);
+
 function readRecording(lines) {
   const calls = new Map();
   let unreadable = 0;
@@ -28,7 +31,7 @@ function readRecording(lines) {
     for (const part of entry.message.content) {
       if (part?.type !== 'tool_use' || !['Bash', 'PowerShell'].includes(part.name) || typeof part.input?.command !== 'string') continue;
       // A session that was continued can hold the same call twice.
-      calls.set(part.id ?? calls.size, { tool: part.name, input: part.input, workspace: typeof entry.cwd === 'string' ? entry.cwd : undefined });
+      calls.set(part.id ?? calls.size, { tool: part.name, input: part.input, workspace: folder(entry.cwd) });
     }
   }
   return { calls: [...calls.values()], unreadable };
