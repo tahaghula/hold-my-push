@@ -19,6 +19,9 @@ test('reads plain text and the histories of bash, zsh and the history command', 
   assert.deepEqual(commands(': 1767312000:0;git log\n: 1767312001:2;ls\n'), ['git log', 'ls']);
   assert.deepEqual(commands('  501  git diff\n  502* ls -la\n'), ['git diff', 'ls -la']);
   assert.deepEqual(commands('git log \\\n--oneline\n'), ['git log --oneline']);
+  // Commands of several lines, as bash (with times) and zsh write them.
+  assert.deepEqual(commands('#1767312000\nprintf "a\nb"\n#1767312005\nls\n'), ['printf "a\nb"', 'ls']);
+  assert.deepEqual(commands(': 1767312000:0;printf "a\\\nb"\n: 1767312005:0;ls\n'), ['printf "a\nb"', 'ls']);
 });
 
 test('reads the agent\'s own shell commands out of a recording, with the folder each was run in', () => {

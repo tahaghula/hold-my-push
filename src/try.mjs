@@ -37,14 +37,16 @@ function readRecording(lines) {
   return { calls: [...calls.values()], unreadable };
 }
 
-// zsh writes ": time:seconds;" in front, bash a line "#time" above, and the history command a number.
-const readHistory = (text) =>
-  text
-    .replace(/\\\r?\n/g, '')
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^: \d+:\d+;/, '').replace(/^ *\d+[* ] /, '').replace(/^\$ /, '').trim())
-    .filter((command) => command && !/^#\d+$/.test(command))
-    .map((command) => ({ tool: 'Bash', input: { command } }));
+// zsh starts each command with ": time:seconds;" and ends its inner lines with a backslash. bash, when it keeps times, puts a line
+// "#time" above each command. Without times every line counts as a command, so one that spans several lines is counted wrongly.
+function readHistory(text) {
+  const all = text.replaceAll('\r\n', '\n');
+  let commands;
+  if (/^: \d+:\d+;/.test(all)) commands = all.split(/\n(?=: \d+:\d+;)/).map((entry) => entry.replace(/^: \d+:\d+;/, '').replaceAll('\\\n', '\n'));
+  else if (/^#\d+\n/.test(all)) commands = all.split(/^#\d+\n/m);
+  else commands = all.replaceAll('\\\n', '').split('\n').map((line) => line.replace(/^ *\d+[* ] /, '').replace(/^\$ /, ''));
+  return commands.map((command) => command.trim()).filter(Boolean).map((command) => ({ tool: 'Bash', input: { command } }));
+}
 
 export function tryCalls(calls, { workspace }) {
   const results = calls.map(({ tool, input, workspace: folder }) => ({ tool, input, ...decide(tool, input, { workspace: folder || workspace }) }));
