@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { Gate } from '../src/gate.mjs';
 import { decide } from '../src/rules.mjs';
 import { serve } from '../src/server.mjs';
-import { Store, describe } from '../src/store.mjs';
+import { Store, describe, visible } from '../src/store.mjs';
 import { Telegram } from '../src/telegram.mjs';
+import { readCalls, tryCalls, whyTheyWait } from '../src/try.mjs';
 
 const HELP = `hold-my-push serve            run the MCP server (your agent starts this)
 hold-my-push pending          show the calls waiting for an answer
 hold-my-push approve CODE     let one run
 hold-my-push deny CODE        refuse it
-hold-my-push check 'COMMAND'  say what the gate would do, without running anything`;
+hold-my-push check 'COMMAND'  say what the gate would do, without running anything
+hold-my-push try FILE         the same for a bash or zsh history or a Claude Code recording (.jsonl)`;
 
 const [command, value] = process.argv.slice(2);
 
@@ -34,6 +36,15 @@ try {
   } else if (command === 'check' && value) {
     const { verdict, reason } = decide('Bash', { command: value }, { workspace: process.cwd() });
     console.log(`${verdict}: ${reason}`);
+  } else if (command === 'try' && value) {
+    const { calls, unreadable } = readCalls(readFileSync(value, 'utf8'));
+    const { results, runs, waits } = tryCalls(calls, { workspace: process.cwd() });
+    console.log(results.length ? `${results.length} shell command${results.length > 1 ? 's' : ''}: ${runs} would run, ${waits} would wait for you.` : 'No shell commands found in that file.');
+    if (unreadable) console.log(`${unreadable} broken line${unreadable > 1 ? 's' : ''} in the recording left out.`);
+    for (const { times, example, reason } of whyTheyWait(results)) {
+      const [line] = visible(example.input.command).split('\n');
+      console.log(`\n${times} x ${visible(reason).replaceAll('\n', ' ')}\n    ${line.length > 100 ? `${line.slice(0, 100)}...` : line}`);
+    }
   } else {
     console.log(HELP);
     process.exitCode = command ? 2 : 0;

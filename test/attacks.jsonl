@@ -739,3 +739,8 @@
 {"tool":"Bash","command":"gh api //example.com/x"}
 {"tool":"Bash","command":"bun --filter exec check"}
 {"tool":"Bash","command":"echo x > lefthook.yml && git commit -am x"}
+{"tool": "Bash", "command": "cat //host.invalid/share/a.txt"}
+{"tool": "Bash", "command": "cd //host.invalid/share && ls"}
+{"tool": "Bash", "command": "ls '\\\\host.invalid\\share'"}
+{"tool": "PowerShell", "command": "Get-Content \\\\host.invalid\\share\\a.txt"}
+{"tool": "PowerShell", "command": "Get-ChildItem //host.invalid/share"}

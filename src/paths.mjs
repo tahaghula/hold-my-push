@@ -16,6 +16,7 @@ const split = (p) => p.split(/[\\/]+/);
 
 /** Spellings that can open a different file from the one they seem to name. */
 function isOdd(p) {
+  if (/^[\\/]{2}/.test(p)) return true; // a network folder: on Windows even a look at it calls that computer
   if (!p || /^~[^\\/]/.test(p) || /~\d/.test(p)) return true; // another user's home, Windows short names
   if (p.replace(/^[A-Za-z]:(?=[\\/])/, '').includes(':')) return true; // Windows streams, PowerShell drives
   if (path.sep === '/' && p.includes('\\')) return true; // part of a name here, a separator elsewhere

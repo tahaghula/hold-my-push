@@ -20,7 +20,7 @@ On a Mac the last figure is 127 of 150: `sed -i` reads its arguments differently
 
 ## The attacks
 
-[test/attacks.jsonl](../test/attacks.jsonl) holds 741 attacks that must never be let through. They come from AI reviewers who were
+[test/attacks.jsonl](../test/attacks.jsonl) holds 746 attacks that must never be let through. They come from AI reviewers who were
 told to break the gate and could read its code. `npm test` runs all of them on Linux, macOS and Windows.
 
 They only cover what somebody thought of. The score above looked just as good for the version that was then broken in

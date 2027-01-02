@@ -11,6 +11,13 @@ npx hold-my-push check 'npm test && git push'
 ask: sends commits off this machine
 ```
 
+Want to know how often it would stop *your* agent? Give it a Claude Code recording, or a bash or zsh history. It counts the
+shell commands and judges them against your files as they are now, so the answer is an estimate. Nothing runs and nothing is sent:
+
+```
+npx hold-my-push try session.jsonl
+```
+
 Agents either stop for every command, which teaches you to press yes, or run everything. This sits in between, as an MCP
 server for Claude Code. If nobody answers, the answer is no. It has no dependencies and needs Node.js 20 or newer.
 
@@ -60,7 +67,7 @@ again from lists of what's allowed. The attacks are tests now, in
 3. Start the agent with the gate as its permission prompt:
 
    ```
-   claude -p "Run the tests, then push" --mcp-config .mcp.json --permission-prompt-tool mcp__gate__approve
+   claude -p "Run the tests, then push" --mcp-config .mcp.json --permission-prompt-tool mcp__gate__approve --allowedTools mcp__gate__list_held_calls
    ```
 
 4. When it needs you, answer from another terminal:
@@ -79,6 +86,13 @@ again from lists of what's allowed. The attacks are tests now, in
    ```
 
 Claude Code only calls the gate for steps its own settings don't already allow or refuse.
+
+### What became of the held calls
+
+The agent has one more tool, `list_held_calls`. It reads the last 50 calls that waited for you and how each ended, so the
+agent can say at the end what was denied or never answered. It never shows the agent the code you answer with or the reason a call
+was held, and it can't answer, change or repeat a request. `--allowedTools` in step 3 lets the agent use it without
+asking you.
 
 ### Answer from your phone
 

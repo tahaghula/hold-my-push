@@ -2,20 +2,31 @@ import { decide } from './rules.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const deny = (message) => ({ behavior: 'deny', message });
+const NOT_LOGGED = deny("The decision couldn't be logged, so this was not run.");
+const REMEMBERED = 50;
+const SHOWN = 300;
 
 export class Gate {
   constructor({ store, workspace = process.cwd(), telegram = null, waitMs = 10 * 60_000, pollMs = 1000 }) {
     Object.assign(this, { store, workspace, telegram, waitMs, pollMs });
     this.questions = Promise.resolve();
+    // What the agent may read about held calls. Never the code a person answers with, and never the reason: one would let it
+    // answer, the other would teach it to ask in other words.
+    this.held = [];
   }
 
   async approve(tool, input) {
     const { verdict, reason } = decide(tool, input, { workspace: this.workspace });
     if (verdict === 'allow') return this.#finish({ tool, input, reason, outcome: 'allowed' });
     // Safe calls go straight through; questions wait their turn, so a person sees one at a time.
+    const held = { tool, call: JSON.stringify(input).slice(0, SHOWN), state: 'waiting' };
+    this.held = [...this.held, held].slice(-REMEMBERED);
     const answer = this.questions.then(() => this.#ask(tool, input, reason));
     this.questions = answer.catch(() => {});
-    return this.#finish({ tool, input, reason, ...(await answer.catch((error) => ({ outcome: 'failed', error: error.message }))) });
+    const decision = await answer.catch((error) => ({ outcome: 'failed', error: error.message }));
+    const result = this.#finish({ tool, input, reason, ...decision });
+    held.state = result === NOT_LOGGED ? 'failed' : decision.outcome;
+    return result;
   }
 
   /** Nothing runs unless its line is in the log first. */
@@ -23,7 +34,7 @@ export class Gate {
     try {
       this.store.log(decision);
     } catch {
-      return deny("The decision couldn't be logged, so this was not run.");
+      return NOT_LOGGED;
     }
     switch (decision.outcome) {
       case 'allowed':
@@ -34,7 +45,7 @@ export class Gate {
       case 'expired':
         return deny('Nobody answered in time, so this was not run. Carry on without it and say so.');
       default:
-        return deny(`Nobody could be asked (${decision.error}), so this was not run.`);
+        return deny(`Asking a person didn't work (${decision.error}), so this was not run.`);
     }
   }
 
