@@ -80,6 +80,13 @@ again from lists of what's allowed. The attacks are tests now, in
 
 Claude Code only calls the gate for steps its own settings don't already allow or refuse.
 
+### What became of the held calls
+
+The agent has one more tool, `list_held_calls`. It reads which calls waited for you and how each ended, so the agent can
+say at the end what was denied or never answered. It never shows the agent the code you answer with or the reason a call
+was held, and it can't answer, change or repeat a request. To let the agent use it without asking you, add
+`--allowedTools mcp__gate__list_held_calls`.
+
 ### Answer from your phone
 
 Make a bot with [@BotFather](https://t.me/BotFather), send it a message, and set `TELEGRAM_BOT_TOKEN` and

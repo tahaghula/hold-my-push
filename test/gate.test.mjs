@@ -1,7 +1,7 @@
 // Runs the real program over stdio, the way an agent does.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -35,6 +35,7 @@ function start(t, env = {}) {
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
     });
   const approve = async (command) => JSON.parse((await call('tools/call', { name: 'approve', arguments: { tool_name: 'Bash', input: { command } } })).result.content[0].text);
+  const held = async (args = {}) => JSON.parse((await call('tools/call', { name: 'list_held_calls', arguments: args })).result.content[0].text).held;
   const cli = (...args) => execFileSync(process.execPath, [BIN, ...args], { env: environment, encoding: 'utf8', stdio: 'pipe' });
   const pending = async () => {
     for (let n = 0; n < 200; n++) {
@@ -45,15 +46,15 @@ function start(t, env = {}) {
     throw new Error('no request appeared');
   };
   const log = () => readFileSync(path.join(home, 'decisions.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  return { home, call, approve, cli, pending, log };
+  return { home, call, approve, held, cli, pending, log };
 }
 
-test('introduces itself and lists one tool', async (t) => {
+test('introduces itself and lists its tools', async (t) => {
   const { call } = start(t);
   assert.equal((await call('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
   const { tools } = (await call('tools/list')).result;
-  assert.deepEqual(tools.map((tool) => tool.name), ['approve']);
-  for (const [name, field] of Object.entries(tools[0].inputSchema.properties)) assert.ok(field.description, `${name} has no description`);
+  assert.deepEqual(tools.map((tool) => tool.name), ['approve', 'list_held_calls']);
+  for (const tool of tools) for (const [name, field] of Object.entries(tool.inputSchema.properties)) assert.ok(field.description, `${name} has no description`);
   assert.equal((await call('nope')).error.code, -32601);
 });
 
@@ -133,4 +134,73 @@ test('the person sees everything the tool was given, with hidden characters spel
   const text = describe({ tool: 'Remote', input: { command: 'ls \u001b[2K', host: 'production', sudo: true }, reason: 'x' });
   assert.match(text, /ls \\u\{1b\}\[2K/);
   assert.match(text, /^> host: production\n> sudo: true$/m);
+});
+
+test('the agent can read what became of each held call, and only those', async (t) => {
+  const { approve, held, cli, pending } = start(t, { HOLD_MY_PUSH_WAIT_MINUTES: '0.05' });
+  assert.deepEqual(await held(), []);
+  await approve('git status');
+  for (const answer of ['approve', 'deny']) {
+    const call = approve(`git push origin ${answer}`);
+    const code = await pending();
+    assert.equal((await held()).at(-1).state, 'waiting');
+    cli(answer, code);
+    await call;
+  }
+  await approve('git push origin nobody');
+  assert.deepEqual((await held()).map(({ call, state }) => [JSON.parse(call).command, state]), [
+    ['git push origin approve', 'approved'],
+    ['git push origin deny', 'denied'],
+    ['git push origin nobody', 'expired'],
+  ]);
+});
+
+test('reading held calls gives the agent nothing to answer with and changes nothing', async (t) => {
+  const { home, call, approve, held, cli, pending } = start(t);
+  const files = () => readdirSync(home, { recursive: true }).sort().map((name) => [String(name), statSync(path.join(home, String(name))).isFile() && readFileSync(path.join(home, String(name)), 'utf8')]);
+  const answer = approve('git push');
+  const code = await pending();
+  const request = new Store(home).read(code);
+  const before = files();
+  const attempts = [
+    {}, { code }, { approve: code }, { code, approved: true }, { id: request.id, state: 'approved' }, { tool_name: 'Bash', input: { command: 'git push' } },
+    { __proto__: null, held: [] }, { command: `hold-my-push approve ${code}` },
+  ];
+  for (const args of attempts) {
+    const [entry, ...rest] = await held(args);
+    assert.deepEqual(rest, []);
+    assert.deepEqual(Object.keys(entry).sort(), ['asked', 'call', 'state', 'tool'], 'nothing else may reach the agent');
+    assert.equal(entry.state, 'waiting');
+    const shown = JSON.stringify(entry);
+    for (const secret of [code, request.id, request.reason, home, String(request.expires)]) assert.ok(!shown.includes(secret), `it shows ${secret}`);
+  }
+  for (const name of ['list_held_calls ', 'answer', 'deny', 'store.answer', 'constructor']) {
+    assert.ok((await call('tools/call', { name, arguments: { code, approved: true } })).error, name);
+  }
+  assert.deepEqual(files(), before, 'reading wrote something');
+  cli('deny', code);
+  assert.equal((await answer).behavior, 'deny');
+});
+
+test('an approval that could not be logged is not shown as approved', async () => {
+  const store = {
+    create: () => ({ expires: Date.now() + 1000 }),
+    answerTo: () => ({ approved: true, by: 'terminal' }),
+    remove() {},
+    log() {
+      throw new Error('disk full');
+    },
+  };
+  const gate = new Gate({ store, workspace: '/work/app', pollMs: 1 });
+  assert.equal((await gate.approve('Bash', { command: 'git push' })).behavior, 'deny');
+  assert.equal(gate.held[0].state, 'failed');
+});
+
+test('what it remembers stays small', async () => {
+  const store = { create: () => ({ expires: 0 }), remove() {}, log() {} };
+  const gate = new Gate({ store, workspace: '/work/app' });
+  for (let n = 0; n < 60; n++) await gate.approve('Bash', { command: `git push ${n} ${'x'.repeat(5000)}` });
+  assert.equal(gate.held.length, 50);
+  assert.match(gate.held[0].call, /git push 10 /);
+  assert.ok(gate.held.every(({ call }) => call.length === 300));
 });
