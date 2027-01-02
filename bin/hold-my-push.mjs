@@ -37,8 +37,10 @@ try {
     const { verdict, reason } = decide('Bash', { command: value }, { workspace: process.cwd() });
     console.log(`${verdict}: ${reason}`);
   } else if (command === 'try' && value) {
-    const { results, runs, waits } = tryCalls(readCalls(readFileSync(value, 'utf8')), { workspace: process.cwd() });
-    console.log(results.length ? `${results.length} calls: ${runs} would run, ${waits} would wait for you.` : 'No calls found in that file.');
+    const { calls, unreadable } = readCalls(readFileSync(value, 'utf8'));
+    const { results, runs, waits } = tryCalls(calls, { workspace: process.cwd() });
+    console.log(results.length ? `${results.length} shell command${results.length > 1 ? 's' : ''}: ${runs} would run, ${waits} would wait for you.` : 'No shell commands found in that file.');
+    if (unreadable) console.log(`${unreadable} broken line${unreadable > 1 ? 's' : ''} in the recording left out.`);
     for (const { times, example, reason } of whyTheyWait(results)) {
       const [line] = visible(example.input.command).split('\n');
       console.log(`\n${times} x ${visible(reason).replaceAll('\n', ' ')}\n    ${line.length > 100 ? `${line.slice(0, 100)}...` : line}`);

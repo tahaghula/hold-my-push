@@ -169,7 +169,7 @@ test('reading held calls gives the agent nothing to answer with and changes noth
   for (const args of attempts) {
     const [entry, ...rest] = await held(args);
     assert.deepEqual(rest, []);
-    assert.deepEqual(Object.keys(entry).sort(), ['asked', 'call', 'state', 'tool'], 'nothing else may reach the agent');
+    assert.deepEqual(Object.keys(entry).sort(), ['call', 'state', 'tool'], 'nothing else may reach the agent');
     assert.equal(entry.state, 'waiting');
     const shown = JSON.stringify(entry);
     for (const secret of [code, request.id, request.reason, home, String(request.expires)]) assert.ok(!shown.includes(secret), `it shows ${secret}`);
@@ -182,18 +182,20 @@ test('reading held calls gives the agent nothing to answer with and changes noth
   assert.equal((await answer).behavior, 'deny');
 });
 
-test('an approval that could not be logged is not shown as approved', async () => {
-  const store = {
-    create: () => ({ expires: Date.now() + 1000 }),
-    answerTo: () => ({ approved: true, by: 'terminal' }),
-    remove() {},
-    log() {
-      throw new Error('disk full');
-    },
-  };
-  const gate = new Gate({ store, workspace: '/work/app', pollMs: 1 });
-  assert.equal((await gate.approve('Bash', { command: 'git push' })).behavior, 'deny');
-  assert.equal(gate.held[0].state, 'failed');
+test('a decision that could not be logged is refused and shown as failed, whatever the person said', async () => {
+  for (const [answer, expires] of [[{ approved: true }, 1000], [{ approved: false }, 1000], [null, 0]]) {
+    const store = {
+      create: () => ({ expires: Date.now() + expires }),
+      answerTo: () => answer,
+      remove() {},
+      log() {
+        throw new Error('disk full');
+      },
+    };
+    const gate = new Gate({ store, workspace: '/work/app', pollMs: 1 });
+    assert.equal((await gate.approve('Bash', { command: 'git push' })).behavior, 'deny');
+    assert.equal(gate.held[0].state, 'failed');
+  }
 });
 
 test('what it remembers stays small', async () => {

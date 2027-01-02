@@ -1,11 +1,11 @@
 // What would the gate have done with calls that were already made? It only judges them: nothing runs, nobody is asked.
 import { decide } from './rules.mjs';
 
-const json = (line) => {
+const parse = (line) => {
   try {
     return JSON.parse(line);
   } catch {
-    return null;
+    return undefined;
   }
 };
 
@@ -14,22 +14,34 @@ const json = (line) => {
  * A recording's other tools are left out: Claude Code allows most of them itself, so counting them would mislead.
  */
 export function readCalls(text) {
-  const calls = [];
-  for (const line of text.replace(/\\\r?\n/g, '').split(/\r?\n/)) {
-    const entry = line.startsWith('{') ? json(line) : null;
-    if (entry) {
-      const content = entry.message?.content;
-      for (const part of Array.isArray(content) ? content : []) {
-        if (part?.type === 'tool_use' && ['Bash', 'PowerShell'].includes(part.name) && typeof part.input?.command === 'string') calls.push({ tool: part.name, input: part.input, workspace: entry.cwd });
-      }
-      continue;
-    }
-    // zsh writes ": time:seconds;" in front, bash a line "#time" above, and the history command a number.
-    const command = line.replace(/^: \d+:\d+;/, '').replace(/^ *\d+[* ] /, '').replace(/^\$ /, '').trim();
-    if (command && !/^#\d+$/.test(command)) calls.push({ tool: 'Bash', input: { command } });
-  }
-  return calls;
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return lines[0]?.startsWith('{"') ? readRecording(lines) : { calls: readHistory(text), unreadable: 0 };
 }
+
+function readRecording(lines) {
+  const calls = new Map();
+  let unreadable = 0;
+  for (const line of lines) {
+    const entry = parse(line);
+    if (!entry) unreadable++;
+    if (entry?.type !== 'assistant' || !Array.isArray(entry.message?.content)) continue;
+    for (const part of entry.message.content) {
+      if (part?.type !== 'tool_use' || !['Bash', 'PowerShell'].includes(part.name) || typeof part.input?.command !== 'string') continue;
+      // A session that was continued can hold the same call twice.
+      calls.set(part.id ?? calls.size, { tool: part.name, input: part.input, workspace: typeof entry.cwd === 'string' ? entry.cwd : undefined });
+    }
+  }
+  return { calls: [...calls.values()], unreadable };
+}
+
+// zsh writes ": time:seconds;" in front, bash a line "#time" above, and the history command a number.
+const readHistory = (text) =>
+  text
+    .replace(/\\\r?\n/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^: \d+:\d+;/, '').replace(/^ *\d+[* ] /, '').replace(/^\$ /, '').trim())
+    .filter((command) => command && !/^#\d+$/.test(command))
+    .map((command) => ({ tool: 'Bash', input: { command } }));
 
 export function tryCalls(calls, { workspace }) {
   const results = calls.map(({ tool, input, workspace: folder }) => ({ tool, input, ...decide(tool, input, { workspace: folder || workspace }) }));

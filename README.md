@@ -11,8 +11,8 @@ npx hold-my-push check 'npm test && git push'
 ask: sends commits off this machine
 ```
 
-Want to know how often it would stop *your* agent? Give it a Claude Code recording or a shell history. It only reads the
-file; nothing runs and nothing is sent:
+Want to know how often it would stop *your* agent? Give it a Claude Code recording or a shell history. It counts the shell
+commands and judges them against your files as they are now, so the answer is an estimate. Nothing runs and nothing is sent:
 
 ```
 npx hold-my-push try session.jsonl
@@ -89,8 +89,8 @@ Claude Code only calls the gate for steps its own settings don't already allow o
 
 ### What became of the held calls
 
-The agent has one more tool, `list_held_calls`. It reads which calls waited for you and how each ended, so the agent can
-say at the end what was denied or never answered. It never shows the agent the code you answer with or the reason a call
+The agent has one more tool, `list_held_calls`. It reads the last 50 calls that waited for you and how each ended, so the
+agent can say at the end what was denied or never answered. It never shows the agent the code you answer with or the reason a call
 was held, and it can't answer, change or repeat a request. To let the agent use it without asking you, add
 `--allowedTools mcp__gate__list_held_calls`.
 
