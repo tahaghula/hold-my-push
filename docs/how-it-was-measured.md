@@ -1,6 +1,6 @@
 # How it was measured
 
-Last measured on 25 December 2026, version 0.2.2. Run it yourself: `npm run eval`, or `npm run eval -- --list` to see every miss.
+Last measured on 2 January 2027, version 0.3.0. The first run was on 25 December 2026. Run it yourself: `npm run eval`, or `npm run eval -- --list` to see every miss.
 
 ## The test
 
