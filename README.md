@@ -2,6 +2,8 @@
 
 Lets your coding agent run the safe commands and holds the risky ones until you say yes.
 
+[![npm downloads](https://img.shields.io/npm/d18m/hold-my-push?label=npm%20downloads)](https://www.npmjs.com/package/hold-my-push)
+
 ![git status and npm test go through, git push and reading .env are held](docs/images/demo.gif)
 
 **[Try to sneak a command past it](https://tahaghula.github.io/hold-my-push/)** in your browser, or on your own machine:
