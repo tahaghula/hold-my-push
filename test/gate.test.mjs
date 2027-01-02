@@ -51,7 +51,9 @@ function start(t, env = {}) {
 test('introduces itself and lists one tool', async (t) => {
   const { call } = start(t);
   assert.equal((await call('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
-  assert.deepEqual((await call('tools/list')).result.tools.map((tool) => tool.name), ['approve']);
+  const { tools } = (await call('tools/list')).result;
+  assert.deepEqual(tools.map((tool) => tool.name), ['approve']);
+  for (const [name, field] of Object.entries(tools[0].inputSchema.properties)) assert.ok(field.description, `${name} has no description`);
   assert.equal((await call('nope')).error.code, -32601);
 });
 

@@ -4,10 +4,19 @@ import { createInterface } from 'node:readline';
 
 const TOOL = {
   name: 'approve',
-  description: 'Decides whether a tool call may run. Safe calls pass; the rest wait for a person.',
+  description: [
+    "Decides whether one tool call of a coding agent may run, and asks a person when the call isn't on the safe list. It never runs the call itself.",
+    "The client uses it as its permission prompt (Claude Code: --permission-prompt-tool), for calls its own settings don't already allow or refuse. An agent doesn't need to call it, and calling it doesn't answer a held call: only a person does, from a terminal or Telegram.",
+    'A safe call is allowed at once. Any other call blocks until the person answers, 10 minutes by default. No answer, or nobody to ask, means deny.',
+    'Returns JSON as text: {"behavior":"allow","updatedInput":{...}} with the input unchanged, or {"behavior":"deny","message":"the reason"}. Each decision is logged.',
+  ].join('\n'),
   inputSchema: {
     type: 'object',
-    properties: { tool_name: { type: 'string' }, input: { type: 'object' }, tool_use_id: { type: 'string' } },
+    properties: {
+      tool_name: { type: 'string', description: 'The tool the agent wants to use, by its name in the client, such as Bash or Write.' },
+      input: { type: 'object', description: 'The full input of that tool call, such as {"command":"git push"}. The person sees every field.' },
+      tool_use_id: { type: 'string', description: "The client's id for the call. Accepted because clients send it; it doesn't affect the decision." },
+    },
     required: ['tool_name', 'input'],
   },
 };
