@@ -11,6 +11,13 @@ npx hold-my-push check 'npm test && git push'
 ask: sends commits off this machine
 ```
 
+Want to know how often it would stop *your* agent? Give it a Claude Code recording or a shell history. It only reads the
+file; nothing runs and nothing is sent:
+
+```
+npx hold-my-push try session.jsonl
+```
+
 Agents either stop for every command, which teaches you to press yes, or run everything. This sits in between, as an MCP
 server for Claude Code. If nobody answers, the answer is no. It has no dependencies and needs Node.js 20 or newer.
 

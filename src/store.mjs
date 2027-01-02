@@ -89,12 +89,13 @@ export class Store {
   }
 }
 
+export const visible = (text) => text.replace(/[^\n\x20-\x7e]/g, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
+
 /**
  * The whole request as plain text. Everything the tool was given is shown and marked with ">", so it can't pass for the
  * gate's own words, and hidden characters are spelled out.
  */
 export function describe({ tool, input, reason }) {
-  const visible = (text) => text.replace(/[^\n\x20-\x7e]/g, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
   const { command, ...others } = input;
   const shown = typeof command === 'string' ? [command] : command === undefined ? [] : [`command: ${JSON.stringify(command)}`];
   for (const [name, value] of Object.entries(others)) shown.push(`${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}`);
